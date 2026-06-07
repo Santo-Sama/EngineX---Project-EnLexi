@@ -1,0 +1,27 @@
+# Dati (PDF voluminosi, CSV, listino — non versionati)
+data/
+
+# Indici generati localmente
+chroma_db/
+index_cache.pkl
+
+# Cache Python
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Ambiente virtuale
+venv/
+.venv/
+env/
+
+# Variabili d'ambiente (API keys)
+.env
+.env.*
+
+# File temporanei originale foto logo
+static/photo_*
+
+# OS
+.DS_Store
+Thumbs.db

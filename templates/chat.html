@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EnLexi</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', sans-serif; background: #1a2e4a; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+
+    /* ── Header ── */
+    header {
+      background: #ffffff; color: #1a2e4a;
+      padding: 10px 24px;
+      display: flex; align-items: center; justify-content: space-between;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+      flex-shrink: 0; z-index: 10;
+      border-bottom: 2px solid #e0e0e0;
+    }
+    header h1 { font-size: 1.15rem; font-weight: 700; color: #1a2e4a; }
+    header span { font-size: 0.78rem; color: #666; }
+    .header-actions { display: flex; gap: 10px; align-items: center; }
+
+    #btn-preventivo {
+      background: #e8a020; color: white; border: none;
+      border-radius: 7px; padding: 8px 20px;
+      font-size: 0.88rem; font-weight: 700; cursor: pointer;
+      letter-spacing: 0.03em; transition: background 0.2s, transform 0.1s;
+    }
+    #btn-preventivo:hover { background: #cc8a10; transform: translateY(-1px); }
+
+    #btn-email {
+      background: transparent; color: #1a2e4a;
+      border: 1px solid #1a2e4a;
+      border-radius: 7px; padding: 7px 16px;
+      font-size: 0.82rem; cursor: pointer; display: none; transition: all 0.2s;
+    }
+    #btn-email:hover { background: #1a2e4a; color: white; }
+
+    /* ── Layout ── */
+    .main-area { flex: 1; display: flex; overflow: hidden; position: relative; }
+
+    #chat-box {
+      flex: 1; overflow-y: auto;
+      padding: 24px; display: flex; flex-direction: column; gap: 16px;
+    }
+
+    /* ── Pannello destro (Preventivo + PDF) ── */
+    #right-panel {
+      width: 480px; min-width: 480px;
+      background: white; border-left: 2px solid #e0e0e0;
+      display: flex; flex-direction: column;
+      transform: translateX(100%);
+      transition: transform 0.3s ease;
+      position: absolute; right: 0; top: 0; bottom: 0;
+      z-index: 5; box-shadow: -4px 0 20px rgba(0,0,0,0.1);
+    }
+    #right-panel.open { transform: translateX(0); }
+
+    /* Tabs */
+    .panel-header {
+      background: #1a2e4a; color: white;
+      display: flex; align-items: stretch;
+      flex-shrink: 0;
+    }
+    .panel-tabs { display: flex; flex: 1; }
+    .panel-tab {
+      flex: 1; padding: 12px 16px;
+      background: none; border: none; color: rgba(255,255,255,0.6);
+      font-size: 0.88rem; font-weight: 600; cursor: pointer;
+      border-bottom: 3px solid transparent; transition: all 0.15s;
+    }
+    .panel-tab.active { color: white; border-bottom-color: #e8a020; }
+    .panel-tab:hover:not(.active) { color: rgba(255,255,255,0.85); }
+    #btn-close-panel {
+      background: none; border: none; color: rgba(255,255,255,0.6);
+      font-size: 1.3rem; cursor: pointer; padding: 0 16px;
+      line-height: 1; transition: color 0.15s;
+    }
+    #btn-close-panel:hover { color: white; }
+
+    /* Views */
+    #view-preventivo, #view-pdf { display: none; flex: 1; flex-direction: column; overflow: hidden; }
+    #view-preventivo.active, #view-pdf.active { display: flex; }
+
+    /* Preventivo view */
+    #panel-prev-content { flex: 1; overflow-y: auto; padding: 18px; }
+    #panel-spinner {
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      height: 200px; color: #888; gap: 12px; font-size: 0.9rem;
+    }
+    .spinner-ring {
+      width: 36px; height: 36px;
+      border: 3px solid #e0e0e0; border-top-color: #e8a020;
+      border-radius: 50%; animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #panel-text { font-size: 0.86rem; line-height: 1.65; white-space: pre-wrap; color: #1a1a1a; }
+    .panel-fonti { margin-top: 14px; padding-top: 12px; border-top: 1px solid #eee; font-size: 0.75rem; color: #666; }
+    .panel-fonti .fonte-chip {
+      background: #e8f0fe; color: #1a56db;
+      padding: 2px 7px; border-radius: 10px;
+      margin: 2px 4px 2px 0; display: inline-block;
+      cursor: pointer; font-weight: 700;
+      text-decoration: underline; text-decoration-style: dotted;
+    }
+    .panel-fonti .fonte-chip:hover { background: #d0e4ff; }
+
+    .panel-actions {
+      padding: 12px 16px; border-top: 1px solid #eee;
+      display: flex; gap: 8px; flex-shrink: 0;
+    }
+    .panel-actions button {
+      flex: 1; padding: 9px; border: none;
+      border-radius: 6px; font-size: 0.84rem;
+      cursor: pointer; font-weight: 600;
+    }
+    #btn-refresh-prev { background: #e8a020; color: white; }
+    #btn-refresh-prev:hover { background: #cc8a10; }
+    #btn-email-panel { background: #1a2e4a; color: white; }
+    #btn-email-panel:hover { background: #2a4a6a; }
+
+    /* PDF view */
+    #pdf-loading {
+      display: none; flex-direction: column;
+      align-items: center; justify-content: center;
+      height: 120px; color: #888; gap: 10px; font-size: 0.85rem;
+    }
+    #pdf-title {
+      padding: 10px 16px; background: #f5f5f5;
+      border-bottom: 1px solid #e0e0e0;
+      font-size: 0.78rem; color: #555;
+      word-break: break-all; flex-shrink: 0;
+    }
+    #pdf-iframe {
+      flex: 1; border: none; width: 100%;
+      background: #555;
+    }
+
+    /* ── Messaggi chat ── */
+    .msg { max-width: 84%; display: flex; flex-direction: column; gap: 4px; }
+    .msg.user { align-self: flex-end; align-items: flex-end; }
+    .msg.bot  { align-self: flex-start; align-items: flex-start; }
+
+    .bubble {
+      padding: 12px 16px; border-radius: 16px;
+      line-height: 1.6; font-size: 0.92rem;
+      white-space: pre-wrap; word-break: break-word;
+    }
+    .msg.user .bubble { background: #ffffff; color: #1a2e4a; border-bottom-right-radius: 4px; box-shadow: 0 1px 4px rgba(0,0,0,0.15); }
+    .msg.bot  .bubble { background: white; color: #1a1a1a; border-bottom-left-radius: 4px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+
+    /* Fonti in grassetto e cliccabili */
+    .fonte-link {
+      font-weight: 700; color: #1a56db;
+      text-decoration: underline; text-decoration-style: dotted;
+      cursor: pointer;
+    }
+    .fonte-link:hover { color: #0a3a9a; text-decoration: solid; }
+
+    .fonti-bar { font-size: 0.75rem; color: #666; padding: 4px 8px; }
+    .fonte-chip {
+      background: #e8f0fe; color: #1a56db;
+      padding: 2px 8px; border-radius: 10px;
+      margin-right: 4px; display: inline-block; margin-top: 2px;
+      cursor: pointer; font-weight: 700;
+      text-decoration: underline; text-decoration-style: dotted;
+    }
+    .fonte-chip:hover { background: #d0e4ff; }
+
+    .badge { font-size: 0.7rem; padding: 2px 8px; border-radius: 10px; font-weight: 600; margin-bottom: 2px; }
+    .badge.rag     { background: #d1fae5; color: #065f46; }
+    .badge.bm25    { background: #fef3c7; color: #92400e; }
+    .badge.csv     { background: #ede9fe; color: #5b21b6; }
+    .badge.pricing { background: #fee2e2; color: #991b1b; }
+
+    /* Typewriter cursor */
+    .tw-cursor {
+      display: inline-block; width: 2px; height: 0.85em;
+      background: #1a2e4a; margin-left: 1px; vertical-align: text-bottom;
+      animation: tw-blink 0.55s step-end infinite;
+    }
+    @keyframes tw-blink { 50% { opacity: 0; } }
+
+    /* Trasparenza chunk */
+    .chunks-toggle {
+      font-size: 0.72rem; color: #1a56db; cursor: pointer;
+      padding: 3px 8px; background: #f0f4ff;
+      border-radius: 8px; border: 1px solid #d0d9ff;
+      margin-top: 2px; display: inline-block;
+    }
+    .chunks-toggle:hover { background: #e0eaff; }
+    .chunks-box {
+      display: none; margin-top: 6px; background: #fafafa;
+      border: 1px solid #e0e0e0; border-radius: 10px;
+      padding: 10px 12px; font-size: 0.78rem; color: #333; max-width: 600px;
+    }
+    .chunk-item { margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid #eee; }
+    .chunk-item:last-child { border-bottom: none; margin-bottom: 0; }
+    .chunk-src { font-weight: 700; color: #1a2e4a; margin-bottom: 3px; cursor: pointer; text-decoration: underline dotted; }
+    .chunk-src:hover { color: #1a56db; }
+    .chunk-text { color: #555; line-height: 1.45; }
+
+    /* Modal email */
+    #email-overlay {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,0.5); z-index: 100;
+      align-items: center; justify-content: center;
+    }
+    #email-overlay.open { display: flex; }
+    #email-modal {
+      background: white; border-radius: 12px; padding: 24px;
+      width: 90%; max-width: 640px; max-height: 80vh;
+      overflow-y: auto; box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+    }
+    #email-modal h3 { color: #1a2e4a; margin-bottom: 14px; font-size: 1rem; }
+    #email-text {
+      width: 100%; min-height: 260px; font-size: 0.88rem;
+      font-family: 'Courier New', monospace;
+      border: 1px solid #ccc; border-radius: 8px; padding: 12px; resize: vertical;
+    }
+    .btn-row { display: flex; gap: 10px; margin-top: 12px; justify-content: flex-end; }
+    .btn-copy { background: #1a2e4a; color: white; border: none; border-radius: 6px; padding: 8px 18px; cursor: pointer; font-size: 0.88rem; }
+    .btn-close-modal { background: #eee; color: #333; border: none; border-radius: 6px; padding: 8px 18px; cursor: pointer; font-size: 0.88rem; }
+
+    .typing { color: #888; font-style: italic; font-size: 0.85rem; padding: 8px 16px; }
+
+    footer {
+      background: white; border-top: 1px solid #e0e0e0;
+      padding: 14px 24px; display: flex; gap: 10px; flex-shrink: 0;
+    }
+    #input {
+      flex: 1; padding: 10px 16px; border: 1px solid #ccc;
+      border-radius: 24px; font-size: 0.95rem; outline: none;
+      resize: none; max-height: 120px;
+    }
+    #input:focus { border-color: #1a2e4a; }
+    #send {
+      background: #1a2e4a; color: white; border: none;
+      border-radius: 50%; width: 44px; height: 44px;
+      cursor: pointer; font-size: 1.1rem;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; transition: background 0.2s;
+    }
+    #send:hover { background: #2a4a6a; }
+    #send:disabled { background: #ccc; cursor: default; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1 style="display:flex;align-items:center;gap:10px;">
+        <img src="/static/logo.jpg" height="52" alt="EnLexi" style="vertical-align:middle;">
+        EnLexi
+      </h1>
+      <span>Normativa · Installato · Prezzi — con fonte citata</span>
+    </div>
+    <div class="header-actions">
+      <button id="btn-email" onclick="openEmailModal()" title="Genera email formale dall'ultima risposta">Genera Email</button>
+      <button id="btn-preventivo" onclick="openPreventivo()" title="Genera preventivo dalla conversazione">Preventivo</button>
+    </div>
+  </header>
+
+  <div class="main-area">
+    <div id="chat-box">
+      <div class="msg bot">
+        <div class="bubble">Ciao! Sono EnLexi, l'assistente commerciale di Engine S.p.A.
+
+Puoi chiedermi:
+• Domande normative (decreti, omologazioni, vincoli di legge)
+• Dati sull'installato (comuni, modelli, decreti approvati)
+
+Quando sei pronto a fare un preventivo, premi il bottone <strong>Preventivo</strong> in alto a destra.</div>
+      </div>
+    </div>
+
+    <!-- Pannello destro unificato (Preventivo + Documento PDF) -->
+    <div id="right-panel">
+      <div class="panel-header">
+        <div class="panel-tabs">
+          <button class="panel-tab active" id="tab-preventivo" onclick="switchTab('preventivo')">Preventivo</button>
+          <button class="panel-tab"        id="tab-pdf"        onclick="switchTab('pdf')" style="display:none">Documento</button>
+        </div>
+        <button id="btn-close-panel" onclick="closePanel()" title="Chiudi">&#x2715;</button>
+      </div>
+
+      <!-- View: Preventivo -->
+      <div id="view-preventivo" class="active">
+        <div id="panel-prev-content">
+          <div id="panel-spinner" style="display:none">
+            <div class="spinner-ring"></div>
+            <span>Elaborazione preventivo...</span>
+          </div>
+          <div id="panel-text"></div>
+          <div id="panel-fonti" class="panel-fonti" style="display:none"></div>
+        </div>
+        <div class="panel-actions">
+          <button id="btn-refresh-prev" onclick="openPreventivo()" title="Ricalcola">Aggiorna</button>
+          <button id="btn-email-panel"  onclick="openEmailModal()" title="Genera email">Genera Email</button>
+        </div>
+      </div>
+
+      <!-- View: PDF -->
+      <div id="view-pdf">
+        <div id="pdf-title"></div>
+        <div id="pdf-loading">
+          <div class="spinner-ring"></div>
+          <span>Caricamento documento...</span>
+        </div>
+        <iframe id="pdf-iframe" src="" onload="pdfLoaded()"></iframe>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal email -->
+  <div id="email-overlay">
+    <div id="email-modal">
+      <h3>Bozza email formale — Pubblica Amministrazione</h3>
+      <div id="email-spinner" style="color:#888;font-size:0.9rem">Generazione in corso...</div>
+      <textarea id="email-text" style="display:none"></textarea>
+      <div class="btn-row">
+        <button class="btn-copy" onclick="copyEmail()" id="btn-copy" style="display:none">Copia</button>
+        <button class="btn-close-modal" onclick="closeEmailModal()">Chiudi</button>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <textarea id="input" rows="1" placeholder="Scrivi una domanda normativa o di installato..." onkeydown="handleKey(event)"></textarea>
+    <button id="send" onclick="sendMessage()" title="Invia">&#9658;</button>
+  </footer>
+
+  <script>
+    const chatBox    = document.getElementById('chat-box');
+    const inputEl    = document.getElementById('input');
+    const sendBtn    = document.getElementById('send');
+    const SESSION_ID = crypto.randomUUID();
+
+    let lastBotRisposta  = "";
+    let lastPrevRisposta = "";
+
+    // ── Formattazione testo: rende (Fonte: file.pdf) in grassetto cliccabile ──
+    function formatRisposta(text) {
+      // 1. Escapa HTML per sicurezza
+      let html = text
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+
+      // 2. Markdown bold **testo** → <strong>
+      html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+      // Markdown italic *testo* → <em>
+      html = html.replace(/(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)/g, '<em>$1</em>');
+
+      // 2. Trasforma (Fonte: file.pdf) in link grassetto cliccabile
+      html = html.replace(
+        /\(Fonte:\s*([^)\n]+?\.pdf)\)/g,
+        (_, filename) => {
+          const f   = filename.trim();
+          const enc = encodeURIComponent(f);
+          return `(<strong><a class="fonte-link" href="#" onclick="openPdf('${enc}');return false;">${f}</a></strong>)`;
+        }
+      );
+
+      // 3. Trasforma anche "Fonte: file.pdf;" (senza parentesi, a volte il LLM lo fa così)
+      html = html.replace(
+        /Fonte:\s*([^\n;,]+?\.pdf)/g,
+        (_, filename) => {
+          const f   = filename.trim();
+          const enc = encodeURIComponent(f);
+          return `Fonte: <strong><a class="fonte-link" href="#" onclick="openPdf('${enc}');return false;">${f}</a></strong>`;
+        }
+      );
+
+      return html;
+    }
+
+    function handleKey(e) {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+    }
+
+    function toggleChunks(btn) {
+      const box  = btn.nextElementSibling;
+      const open = box.style.display === 'block';
+      box.style.display = open ? 'none' : 'block';
+      btn.textContent = open ? 'Mostra paragrafi estratti' : 'Nascondi paragrafi estratti';
+    }
+
+    function addMsg(role, text, fonti, mode, chunks) {
+      const div = document.createElement('div');
+      div.className = `msg ${role}`;
+
+      if (role === 'bot' && mode) {
+        const badge = document.createElement('div');
+        badge.className = `badge ${mode}`;
+        const labels = { rag:'RAG normativo', bm25:'BM25 estrattivo', csv:'CSV installato', pricing:'Preventivo' };
+        badge.textContent = labels[mode] || mode;
+        div.appendChild(badge);
+      }
+
+      const bubble = document.createElement('div');
+      bubble.className = 'bubble';
+      if (role === 'bot') {
+        bubble.innerHTML = formatRisposta(text);
+      } else {
+        bubble.textContent = text;
+      }
+      div.appendChild(bubble);
+
+      // Fonti in grassetto cliccabili
+      if (fonti && fonti.length) {
+        const f = document.createElement('div');
+        f.className = 'fonti-bar';
+        f.innerHTML = 'Fonti: ' + fonti.map(s => {
+          const enc = encodeURIComponent(s);
+          return `<span class="fonte-chip" onclick="openPdf('${enc}')" title="Apri documento"><strong>${s}</strong></span>`;
+        }).join('');
+        div.appendChild(f);
+      }
+
+      // Trasparenza chunk
+      if (chunks && chunks.length) {
+        const toggle = document.createElement('div');
+        toggle.className = 'chunks-toggle';
+        toggle.textContent = 'Mostra paragrafi estratti';
+        toggle.onclick = () => toggleChunks(toggle);
+        div.appendChild(toggle);
+
+        const box = document.createElement('div');
+        box.className = 'chunks-box';
+        chunks.forEach((c, i) => {
+          const item = document.createElement('div');
+          item.className = 'chunk-item';
+          const enc = encodeURIComponent(c.source);
+          item.innerHTML =
+            `<div class="chunk-src" onclick="openPdf('${enc}')" title="Apri documento">` +
+            `Chunk ${i+1} — ${c.source}</div>` +
+            `<div class="chunk-text">${c.text}</div>`;
+          box.appendChild(item);
+        });
+        div.appendChild(box);
+      }
+
+      chatBox.appendChild(div);
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    // ── Typewriter effect ──
+    function typeWrite(bubble, fullText) {
+      return new Promise(resolve => {
+        const CHARS_PER_FRAME = 5; // ~300 char/s a 60fps — veloce ma leggibile
+        let i = 0;
+
+        function tick() {
+          i = Math.min(i + CHARS_PER_FRAME, fullText.length);
+          const partial = fullText.slice(0, i);
+          bubble.innerHTML = formatRisposta(partial) +
+            (i < fullText.length ? '<span class="tw-cursor"></span>' : '');
+          chatBox.scrollTop = chatBox.scrollHeight;
+
+          if (i < fullText.length) {
+            requestAnimationFrame(tick);
+          } else {
+            resolve();
+          }
+        }
+
+        requestAnimationFrame(tick);
+      });
+    }
+
+    async function addBotMsgTyped(text, fonti, mode, chunks) {
+      const div = document.createElement('div');
+      div.className = 'msg bot';
+
+      if (mode) {
+        const badge = document.createElement('div');
+        badge.className = `badge ${mode}`;
+        const labels = { rag:'RAG normativo', bm25:'BM25 estrattivo', csv:'CSV installato', pricing:'Preventivo', out_of_scope:'Fuori dominio' };
+        badge.textContent = labels[mode] || mode;
+        div.appendChild(badge);
+      }
+
+      const bubble = document.createElement('div');
+      bubble.className = 'bubble';
+      div.appendChild(bubble);
+      chatBox.appendChild(div);
+      chatBox.scrollTop = chatBox.scrollHeight;
+
+      await typeWrite(bubble, text);
+
+      if (fonti && fonti.length) {
+        const f = document.createElement('div');
+        f.className = 'fonti-bar';
+        f.innerHTML = 'Fonti: ' + fonti.map(s => {
+          const enc = encodeURIComponent(s);
+          return `<span class="fonte-chip" onclick="openPdf('${enc}')" title="Apri documento"><strong>${s}</strong></span>`;
+        }).join('');
+        div.appendChild(f);
+      }
+
+      if (chunks && chunks.length) {
+        const toggle = document.createElement('div');
+        toggle.className = 'chunks-toggle';
+        toggle.textContent = 'Mostra paragrafi estratti';
+        toggle.onclick = () => toggleChunks(toggle);
+        div.appendChild(toggle);
+
+        const box = document.createElement('div');
+        box.className = 'chunks-box';
+        chunks.forEach((c, ci) => {
+          const item = document.createElement('div');
+          item.className = 'chunk-item';
+          const enc = encodeURIComponent(c.source);
+          item.innerHTML =
+            `<div class="chunk-src" onclick="openPdf('${enc}')" title="Apri documento">` +
+            `Chunk ${ci+1} — ${c.source}</div>` +
+            `<div class="chunk-text">${c.text}</div>`;
+          box.appendChild(item);
+        });
+        div.appendChild(box);
+      }
+
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    async function sendMessage() {
+      const text = inputEl.value.trim();
+      if (!text) return;
+
+      addMsg('user', text);
+      inputEl.value = '';
+      sendBtn.disabled = true;
+
+      const typing = document.createElement('div');
+      typing.className = 'typing'; typing.id = 'typing';
+      typing.textContent = 'Sto elaborando...';
+      chatBox.appendChild(typing);
+      chatBox.scrollTop = chatBox.scrollHeight;
+
+      try {
+        const res  = await fetch('/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: text, session_id: SESSION_ID })
+        });
+        const data = await res.json();
+        document.getElementById('typing')?.remove();
+        await addBotMsgTyped(data.risposta, data.fonti, data.mode, data.chunks);
+        lastBotRisposta = data.risposta;
+        document.getElementById('btn-email').style.display = 'inline-block';
+      } catch {
+        document.getElementById('typing')?.remove();
+        addMsg('bot', 'Errore di connessione. Il server è attivo?', [], null, []);
+      }
+
+      sendBtn.disabled = false;
+      inputEl.focus();
+    }
+
+    // ── Pannello unificato ──
+    function switchTab(tab) {
+      document.getElementById('view-preventivo').classList.toggle('active', tab === 'preventivo');
+      document.getElementById('view-pdf').classList.toggle('active', tab === 'pdf');
+      document.getElementById('tab-preventivo').classList.toggle('active', tab === 'preventivo');
+      document.getElementById('tab-pdf').classList.toggle('active', tab === 'pdf');
+    }
+
+    async function openPreventivo() {
+      const panel   = document.getElementById('right-panel');
+      const spinner = document.getElementById('panel-spinner');
+      const text    = document.getElementById('panel-text');
+      const fonti   = document.getElementById('panel-fonti');
+
+      panel.classList.add('open');
+      switchTab('preventivo');
+      spinner.style.display = 'flex';
+      text.textContent = '';
+      fonti.style.display = 'none';
+
+      try {
+        const res  = await fetch('/preventivo', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ session_id: SESSION_ID })
+        });
+        const data = await res.json();
+        spinner.style.display = 'none';
+        text.innerHTML = formatRisposta(data.risposta);
+        lastPrevRisposta = data.risposta;
+        if (data.fonti && data.fonti.length) {
+          fonti.innerHTML = 'Fonti: ' + data.fonti.map(s => {
+            const enc = encodeURIComponent(s);
+            return `<span class="fonte-chip" onclick="openPdf('${enc}')" title="Apri documento"><strong>${s}</strong></span>`;
+          }).join('');
+          fonti.style.display = 'block';
+        }
+      } catch {
+        spinner.style.display = 'none';
+        text.textContent = 'Errore nella generazione del preventivo.';
+      }
+    }
+
+    function openPdf(encodedFilename) {
+      const filename = decodeURIComponent(encodedFilename);
+      const panel    = document.getElementById('right-panel');
+
+      panel.classList.add('open');
+      document.getElementById('tab-pdf').style.display = 'block';
+      switchTab('pdf');
+
+      document.getElementById('pdf-title').textContent = filename;
+      document.getElementById('pdf-loading').style.display = 'flex';
+      document.getElementById('pdf-iframe').style.display = 'none';
+      document.getElementById('pdf-iframe').src = '/pdf/' + encodedFilename;
+    }
+
+    function pdfLoaded() {
+      document.getElementById('pdf-loading').style.display = 'none';
+      document.getElementById('pdf-iframe').style.display = 'block';
+    }
+
+    function closePanel() {
+      document.getElementById('right-panel').classList.remove('open');
+    }
+
+    // ── Email ──
+    async function openEmailModal() {
+      const source = lastPrevRisposta || lastBotRisposta;
+      if (!source) return;
+      document.getElementById('email-overlay').classList.add('open');
+      document.getElementById('email-spinner').style.display = 'block';
+      document.getElementById('email-text').style.display = 'none';
+      document.getElementById('btn-copy').style.display = 'none';
+
+      try {
+        const res  = await fetch('/email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ risposta: source })
+        });
+        const data = await res.json();
+        document.getElementById('email-spinner').style.display = 'none';
+        document.getElementById('email-text').value = data.email;
+        document.getElementById('email-text').style.display = 'block';
+        document.getElementById('btn-copy').style.display = 'inline-block';
+      } catch {
+        document.getElementById('email-spinner').textContent = 'Errore nella generazione email.';
+      }
+    }
+
+    function closeEmailModal() {
+      document.getElementById('email-overlay').classList.remove('open');
+    }
+
+    function copyEmail() {
+      navigator.clipboard.writeText(document.getElementById('email-text').value).then(() => {
+        const btn = document.getElementById('btn-copy');
+        btn.textContent = 'Copiato!';
+        setTimeout(() => { btn.textContent = 'Copia'; }, 1500);
+      });
+    }
+  </script>
+</body>
+</html>

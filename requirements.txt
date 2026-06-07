@@ -1,0 +1,20 @@
+# --- Core (necessari) ---
+pypdf>=4.0
+pandas>=2.0
+openpyxl>=3.1
+numpy>=1.24
+sentence-transformers>=2.2     # embedding locali, offline, multilingua (default)
+python-dotenv>=1.0             # carica le variabili dal file .env
+chromadb>=1.5.9                # vector store persistente con HNSW (dal collega)
+pymupdf>=1.27.2                # estrazione PDF superiore a pypdf (dal collega)
+
+# --- API ---
+fastapi>=0.111
+uvicorn[standard]>=0.29
+ddgs>=9.0                   # ricerca competitor online (rinominato da duckduckgo-search)
+
+# --- Opzionali ---
+openai>=1.0                    # se EMBEDDING_PROVIDER=openai o LLM_PROVIDER=openai
+anthropic>=0.39                # se LLM_PROVIDER=anthropic
+pytesseract>=0.3               # OCR per i decreti scansionati (richiede 'tesseract' di sistema)
+pdf2image>=1.16                # rasterizza i PDF per l'OCR (richiede 'poppler' di sistema)
